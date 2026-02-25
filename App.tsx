@@ -17,6 +17,14 @@ const App: React.FC = () => {
   // Custom Product Images (SKU -> URL)
   const [customImages, setCustomImages] = useState<Record<string, string>>({});
 
+  // Date Range State
+  const [dateRange, setDateRange] = useState<{from: Date, to: Date}>(() => {
+      const to = new Date();
+      const from = new Date();
+      from.setDate(to.getDate() - 7);
+      return { from, to };
+  });
+
   // Initial load checks localStorage
   useEffect(() => {
     const savedCreds = localStorage.getItem('ozon_creds');
@@ -32,17 +40,19 @@ const App: React.FC = () => {
     }
   }, []);
 
-  const loadData = useCallback(async (creds: OzonCredentials) => {
+  const loadData = useCallback(async (creds: OzonCredentials, range?: {from: Date, to: Date}) => {
     setLoading(true);
     try {
-      const data = await fetchOrders(creds);
+      // Use provided range or current state (though in callback we should rely on args)
+      const targetRange = range || dateRange;
+      const data = await fetchOrders(creds, targetRange);
       setOrders(data);
     } catch (error) {
       console.error("Failed to load orders", error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [dateRange]);
 
   // Fetch data when credentials change or are loaded
   useEffect(() => {
@@ -135,7 +145,16 @@ const App: React.FC = () => {
            </div>
         ) : (
             <>
-                {currentView === 'dashboard' && <Dashboard orders={orders} loading={loading} customImages={customImages} />}
+                {currentView === 'dashboard' && <Dashboard 
+                    orders={orders} 
+                    loading={loading} 
+                    customImages={customImages} 
+                    dateRange={dateRange}
+                    onDateRangeChange={(range) => {
+                        setDateRange(range);
+                        if (credentials) loadData(credentials, range);
+                    }}
+                />}
                 {currentView === 'product_library' && <ProductLibrary customImages={customImages} onSave={handleSaveLibrary} />}
                 {currentView === 'settings' && <Settings onSave={handleSaveSettings} initialCreds={credentials || { clientId: '', apiKey: '' }} />}
             </>

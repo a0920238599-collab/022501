@@ -4,10 +4,27 @@ const BASE_URL = 'https://api-seller.ozon.ru';
 
 // Helper to generate mock data if real API fails - REMOVED
 
-export const fetchOrders = async (credentials: OzonCredentials, days: number = 15): Promise<OzonPosting[]> => {
-  const toDate = new Date();
-  const fromDate = new Date();
-  fromDate.setDate(toDate.getDate() - days);
+export const fetchOrders = async (credentials: OzonCredentials, dateRange?: { from: Date, to: Date }): Promise<OzonPosting[]> => {
+  let toDate: Date;
+  let fromDate: Date;
+
+  if (dateRange) {
+      fromDate = dateRange.from;
+      toDate = dateRange.to;
+  } else {
+      // Default to 7 days if not provided
+      toDate = new Date();
+      fromDate = new Date();
+      fromDate.setDate(toDate.getDate() - 7);
+  }
+  
+  // Ensure 'to' date covers the full day
+  const toDateISO = new Date(toDate);
+  toDateISO.setHours(23, 59, 59, 999);
+  
+  // Ensure 'from' date starts at beginning of day
+  const fromDateISO = new Date(fromDate);
+  fromDateISO.setHours(0, 0, 0, 0);
 
   let allPostings: OzonPosting[] = [];
   let offset = 0;
@@ -20,8 +37,8 @@ export const fetchOrders = async (credentials: OzonCredentials, days: number = 1
         const requestBody: OzonPostingRequest = {
             dir: 'DESC',
             filter: {
-                since: fromDate.toISOString(),
-                to: toDate.toISOString(),
+                since: fromDateISO.toISOString(),
+                to: toDateISO.toISOString(),
             },
             limit: limit,
             offset: offset,
